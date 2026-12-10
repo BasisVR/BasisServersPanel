@@ -224,6 +224,18 @@
       "value": "接続済み"
     },
     {
+      "key": "menu.servers.current.title",
+      "value": "{0} に接続中"
+    },
+    {
+      "key": "menu.servers.current.address",
+      "value": "アドレス: {0}"
+    },
+    {
+      "key": "menu.servers.current.address.host",
+      "value": "アドレス: {0}（あなたがホスト中）"
+    },
+    {
       "key": "menu.servers.list.server",
       "value": "サーバー"
     },

@@ -224,6 +224,18 @@
       "value": "जुड़ा हुआ"
     },
     {
+      "key": "menu.servers.current.title",
+      "value": "{0} से जुड़े हैं"
+    },
+    {
+      "key": "menu.servers.current.address",
+      "value": "पता: {0}"
+    },
+    {
+      "key": "menu.servers.current.address.host",
+      "value": "पता: {0} (आपके द्वारा होस्ट किया गया)"
+    },
+    {
       "key": "menu.servers.list.server",
       "value": "सर्वर"
     },

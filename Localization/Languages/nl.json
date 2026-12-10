@@ -224,6 +224,18 @@
       "value": "Verbonden"
     },
     {
+      "key": "menu.servers.current.title",
+      "value": "Verbonden met {0}"
+    },
+    {
+      "key": "menu.servers.current.address",
+      "value": "Adres: {0}"
+    },
+    {
+      "key": "menu.servers.current.address.host",
+      "value": "Adres: {0} (door jou gehost)"
+    },
+    {
       "key": "menu.servers.list.server",
       "value": "Server"
     },

@@ -224,6 +224,18 @@
       "value": "Подключено"
     },
     {
+      "key": "menu.servers.current.title",
+      "value": "Подключено к {0}"
+    },
+    {
+      "key": "menu.servers.current.address",
+      "value": "Адрес: {0}"
+    },
+    {
+      "key": "menu.servers.current.address.host",
+      "value": "Адрес: {0} (размещён вами)"
+    },
+    {
       "key": "menu.servers.list.server",
       "value": "Сервер"
     },
