@@ -224,6 +224,18 @@
       "value": "已连接"
     },
     {
+      "key": "menu.servers.current.title",
+      "value": "已连接到 {0}"
+    },
+    {
+      "key": "menu.servers.current.address",
+      "value": "地址：{0}"
+    },
+    {
+      "key": "menu.servers.current.address.host",
+      "value": "地址：{0}（由你托管）"
+    },
+    {
       "key": "menu.servers.list.server",
       "value": "服务器"
     },

@@ -224,6 +224,18 @@
       "value": "Connesso"
     },
     {
+      "key": "menu.servers.current.title",
+      "value": "Connesso a {0}"
+    },
+    {
+      "key": "menu.servers.current.address",
+      "value": "Indirizzo: {0}"
+    },
+    {
+      "key": "menu.servers.current.address.host",
+      "value": "Indirizzo: {0} (ospitato da te)"
+    },
+    {
       "key": "menu.servers.list.server",
       "value": "Server"
     },

@@ -108,6 +108,7 @@ namespace Basis.BasisUI
         private PanelTextField _searchField;
         private PanelElementDescriptor _headerGroup;
         private PanelElementDescriptor _emptyState;
+        private PanelElementDescriptor _currentServerGroup;
         private PanelTextField _editAddress;
         private PanelTextField _editPort;
         private string _editPortInitial;
@@ -196,6 +197,13 @@ namespace Basis.BasisUI
             ClampScrollViewport(container);
             _pageRoot = container;
 
+            _currentServerGroup = PanelElementDescriptor.CreateNew(PanelElementDescriptor.ElementStyles.Group, container);
+            _currentServerGroup.DisableRichText();
+            BasisCurrentServer.Changed += UpdateCurrentServerCard;
+            BasisNetworkConnectionWatchdog.OnHealthChanged += OnConnectionHealthChanged;
+            UpdateCurrentServerCard();
+            BasisCurrentServer.RequestRefresh();
+
             BuildHeader(container);
 
             _headerGroup = PanelElementDescriptor.CreateNew(
@@ -240,6 +248,9 @@ namespace Basis.BasisUI
             _hostEditorDialog = null;
             _serverEditorDialog = null;
             _editingId = null;
+            BasisCurrentServer.Changed -= UpdateCurrentServerCard;
+            BasisNetworkConnectionWatchdog.OnHealthChanged -= OnConnectionHealthChanged;
+            _currentServerGroup = null;
             _pageRoot = null;
             _headerGroup = null;
             _searchField = null;
@@ -247,6 +258,42 @@ namespace Basis.BasisUI
             _passwordDialog = null;
             UnsubscribeSourceEvents();
             _panel = null;
+        }
+
+        private void OnConnectionHealthChanged(BasisConnectionHealth health)
+        {
+            UpdateCurrentServerCard();
+            if (health == BasisConnectionHealth.Connected)
+            {
+                BasisCurrentServer.RequestRefresh();
+            }
+        }
+
+        private void UpdateCurrentServerCard()
+        {
+            if (_currentServerGroup == null)
+            {
+                return;
+            }
+            bool connected = BasisNetworkConnection.LocalPlayerIsConnected;
+            _currentServerGroup.SetActive(connected);
+            if (connected)
+            {
+                string address = BasisContentShareText.Normalize(BasisCurrentServer.Address);
+                string name = BasisContentShareText.Normalize(BasisCurrentServer.Name).Trim();
+                string motd = BasisContentShareText.Normalize(BasisCurrentServer.Motd).Trim();
+                _currentServerGroup.SetTitle(BasisLocalization.Get("menu.servers.current.title", string.IsNullOrEmpty(name) ? address : name));
+                string description = BasisLocalization.Get(BasisCurrentServer.IsHost ? "menu.servers.current.address.host" : "menu.servers.current.address", address);
+                if (!string.IsNullOrEmpty(motd))
+                {
+                    description = $"{description}\n{motd}";
+                }
+                _currentServerGroup.SetDescription(description);
+            }
+            if (_pageRoot != null)
+            {
+                PanelElementDescriptor.RebuildLayoutChain(_currentServerGroup.rectTransform, _pageRoot);
+            }
         }
 
         private void SubscribeSourceEvents()

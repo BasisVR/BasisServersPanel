@@ -224,6 +224,18 @@
       "value": "منسلک"
     },
     {
+      "key": "menu.servers.current.title",
+      "value": "{0} سے منسلک"
+    },
+    {
+      "key": "menu.servers.current.address",
+      "value": "پتہ: {0}"
+    },
+    {
+      "key": "menu.servers.current.address.host",
+      "value": "پتہ: {0} (آپ میزبان ہیں)"
+    },
+    {
       "key": "menu.servers.list.server",
       "value": "سرور"
     },

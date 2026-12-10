@@ -224,6 +224,18 @@
       "value": "Verbunden"
     },
     {
+      "key": "menu.servers.current.title",
+      "value": "Verbunden mit {0}"
+    },
+    {
+      "key": "menu.servers.current.address",
+      "value": "Adresse: {0}"
+    },
+    {
+      "key": "menu.servers.current.address.host",
+      "value": "Adresse: {0} (von dir gehostet)"
+    },
+    {
       "key": "menu.servers.list.server",
       "value": "Server"
     },

@@ -279,6 +279,18 @@
       "value": "Connected"
     },
     {
+      "key": "menu.servers.current.title",
+      "value": "Connected to {0}"
+    },
+    {
+      "key": "menu.servers.current.address",
+      "value": "Address: {0}"
+    },
+    {
+      "key": "menu.servers.current.address.host",
+      "value": "Address: {0} (hosted by you)"
+    },
+    {
       "key": "menu.servers.list.server",
       "value": "Server"
     },
