@@ -379,6 +379,8 @@ namespace Basis.BasisUI
             _usernameField.SetRequired(BasisLocalization.Get("ui.validation.requiredNamed",
                 BasisLocalization.Get("menu.servers.username")));
             _usernameField.OnValueChanged = PersistUsername;
+            // Every letter: the menu may be rebuilt before the field is left, and the menu's own keyboard never leaves it.
+            _usernameField._inputField.onValueChanged.AddListener(PersistUsername);
             _usernameField._inputField.onSubmit.AddListener(_ => OnUsernameSubmitted());
 
             RectTransform headerActions = PanelElementDescriptor.BuildActionRow(container, "ServerRowActions");
@@ -799,6 +801,7 @@ namespace Basis.BasisUI
             if (existing != null)
             {
                 PanelButton removeButton = PanelButton.CreateNew(PanelButton.ButtonStyles.StandardButton, actionRow.TabButtonParent);
+                Basis.Scripts.UI.BasisExactClick.Mark(removeButton);
                 removeButton.Descriptor.SetTitle(BasisLocalization.Get("menu.servers.list.remove"));
                 removeButton.Descriptor.SetWidth(200);
                 removeButton.Descriptor.SetHeight(60);
@@ -1961,6 +1964,7 @@ namespace Basis.BasisUI
                 }
                 dialog.IsBusy = true;
                 _usernameField?.SetValueWithoutNotify(typed.Trim());
+                PersistUsername(typed);
                 dialog.CloseWithResult(true);
             }
 
