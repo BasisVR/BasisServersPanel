@@ -39,8 +39,17 @@ https://github.com/BasisVR/BasisServersProvider.git
 ## Extending the panel
 
 - **Server lists:** register an `IServerDirectorySource` with `BasisServerDirectoryRegistry`. Its
-  entries are listed with the source's `DisplayName` as a badge, entries that appear later are
+  entries are listed after the saved servers with the source's `DisplayName` as a badge, entries that appear later are
   probed as they appear, and entries with `CanAutoConnect = false` are never picked for auto connect.
+  While the source lists something, a button shows only its servers.
+- **Your own buttons:** implement `IServerDirectorySourceView` as well. The source's button is then always
+  there with your icon, and while it is pressed so are a status line, a text for an empty list and buttons such as
+  Host or Invite, which open their dialogs on the panel they are given. An action with `Always` is there while every
+  server is shown too. Start a service in `Opened()`, not earlier. Set
+  `Players` and `MaxPlayers` on an entry when you know them, `Listed` when an entry that does not answer
+  is still there, and `BlockedReason` when it can be seen but not joined.
+- **Older add-ons:** `ServersProvider.HeaderActionBuilders` still puts a tile above the list, for a menu
+  of your own. New add-ons do not need it.
 - **Host settings:** add an `Action<RectTransform>` to `ServersProvider.HostSettingsBuilders` from a
   `[RuntimeInitializeOnLoadMethod]`; it runs at the end of the host settings dialog.
 - **Passwords:** when a server rejects the password (`BasisConnectionService.PasswordRequired`),

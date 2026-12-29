@@ -74,6 +74,7 @@ namespace Basis.BasisUI
 
         private List<ServerDirectoryEntry> _entries = new List<ServerDirectoryEntry>();
         private readonly Dictionary<string, ServerCard> _cards = new();
+        private readonly Dictionary<string, ServerCard> _cardsBefore = new();
         private readonly Dictionary<string, int> _sourceOrder = new();
         private readonly Dictionary<string, ServerProbeResult> _probeResults = new();
         private readonly HashSet<string> _probedIds = new();
@@ -84,7 +85,7 @@ namespace Basis.BasisUI
         private bool _pendingDefaultHighlight;
         private string _lastQuery = string.Empty;
         private SortMode _sortMode = SortMode.Default;
-        private int _visibleCount;
+        private int _visibleCount, _totalCount;
         private Comparison<ServerCard> _comparison;
 
         private static bool IsDefault(ServerDirectoryEntry entry) =>
@@ -107,7 +108,7 @@ namespace Basis.BasisUI
         private RectTransform _cardsContainer;
         private readonly List<RectTransform> _cardRows = new();
         private PanelTextField _searchField;
-        private PanelElementDescriptor _headerGroup;
+        private PanelElementDescriptor _statusGroup;
         private PanelElementDescriptor _emptyState;
         private PanelElementDescriptor _currentServerGroup;
         private PanelTextField _editAddress;
@@ -121,6 +122,21 @@ namespace Basis.BasisUI
         private string _savedUsername;
         private ServerDirectoryEntry _pendingUsernameEntry;
         private bool _pendingUsernameHostMode;
+        private sealed class SourceButton
+        {
+            public IServerDirectorySource Source;
+            public PanelButton Button;
+        }
+
+        /// <summary>The only source shown, null for all of them.</summary>
+        private string _onlySource;
+        private RectTransform _toolRow;
+        private readonly List<SourceButton> _sourceButtons = new List<SourceButton>();
+        private readonly List<IServerDirectorySource> _buttonSources = new List<IServerDirectorySource>();
+        private readonly List<ServerSourceAction> _actions = new List<ServerSourceAction>();
+        private readonly List<PanelButton> _actionButtons = new List<PanelButton>();
+        private readonly StringBuilder _actionIds = new StringBuilder();
+        private string _shownActions = string.Empty;
         private PanelButton _addServerButton;
         private PanelButton _refreshAllButton;
         private PanelButton _autoConnectButton;
@@ -207,8 +223,9 @@ namespace Basis.BasisUI
 
             BuildHeader(container);
 
-            _headerGroup = PanelElementDescriptor.CreateNew(
-                PanelElementDescriptor.ElementStyles.Group, container);
+            _statusGroup = PanelElementDescriptor.CreateNew(PanelElementDescriptor.ElementStyles.Group, container);
+            _statusGroup.DisableRichText();
+            _statusGroup.SetActive(false);
 
             _cardsContainer = BuildCardList(container);
 
@@ -243,7 +260,6 @@ namespace Basis.BasisUI
             _pendingUsernameEntry = null;
             _pendingDefaultHighlight = false;
             _lastQuery = string.Empty;
-            _visibleCount = 0;
             _cardsContainer = null;
             _cardRows.Clear();
             _hostEditorDialog = null;
@@ -253,7 +269,14 @@ namespace Basis.BasisUI
             BasisNetworkConnectionWatchdog.OnHealthChanged -= OnConnectionHealthChanged;
             _currentServerGroup = null;
             _pageRoot = null;
-            _headerGroup = null;
+            _statusGroup = null;
+            _onlySource = null;
+            _toolRow = null;
+            _sourceButtons.Clear();
+            _buttonSources.Clear();
+            _actions.Clear();
+            _actionButtons.Clear();
+            _shownActions = string.Empty;
             _searchField = null;
             _searchDialog = null;
             _passwordDialog = null;
@@ -304,6 +327,10 @@ namespace Basis.BasisUI
             foreach (IServerDirectorySource source in BasisServerDirectoryRegistry.Sources)
             {
                 source.SourceChanged += OnSourceChanged;
+                if (source is IServerDirectorySourceView view)
+                {
+                    view.ViewChanged += OnViewChanged;
+                }
                 _subscribedSources.Add(source);
             }
         }
@@ -314,6 +341,10 @@ namespace Basis.BasisUI
             foreach (IServerDirectorySource source in _subscribedSources)
             {
                 source.SourceChanged -= OnSourceChanged;
+                if (source is IServerDirectorySourceView view)
+                {
+                    view.ViewChanged -= OnViewChanged;
+                }
             }
             _subscribedSources.Clear();
         }
@@ -384,37 +415,29 @@ namespace Basis.BasisUI
             _usernameField._inputField.onValueChanged.AddListener(PersistUsername);
             _usernameField._inputField.onSubmit.AddListener(_ => OnUsernameSubmitted());
 
-            RectTransform headerActions = PanelElementDescriptor.BuildActionRow(container, "ServerRowActions");
-            if (headerActions.TryGetComponent(out HorizontalLayoutGroup actionsLayout))
-            {
-                actionsLayout.childForceExpandWidth = false;
-                actionsLayout.childAlignment = TextAnchor.MiddleLeft;
-            }
+            _toolRow = PanelElementDescriptor.BuildActionRow(container, "ServerTools");
 
-            _addServerButton = PanelButton.CreateNew(PanelButton.ButtonStyles.Hotbar, headerActions);
-            _addServerButton.SetIcon(AddressableAssets.Sprites.Add);
-            _addServerButton.Descriptor.SetTitle(BasisLocalization.Get("menu.servers.list.server"));
-            _addServerButton.Descriptor.SetTooltip(BasisLocalization.Get("menu.servers.list.addServer"));
-            _addServerButton.SetSize(new Vector2(150, 150));
-            _addServerButton.Layout.flexibleWidth = 0f;
-            _addServerButton.EnableIconHoverAnimation();
+            _addServerButton = CreateTool(AddressableAssets.Sprites.Add, BasisLocalization.Get("menu.servers.list.addServer"), null);
             _addServerButton.OnClicked += () => ShowEditor(null);
 
-            _refreshAllButton = PanelButton.CreateNew(PanelButton.ButtonStyles.Hotbar, headerActions);
-            _refreshAllButton.SetIcon(AddressableAssets.Sprites.Reset);
-            _refreshAllButton.Descriptor.SetTitle(BasisLocalization.Get("menu.servers.list.refresh"));
-            _refreshAllButton.Descriptor.SetTooltip(BasisLocalization.Get("menu.servers.list.refreshAll"));
-            _refreshAllButton.SetSize(new Vector2(150, 150));
-            _refreshAllButton.Layout.flexibleWidth = 0f;
-            _refreshAllButton.EnableIconHoverAnimation();
+            _refreshAllButton = CreateTool(AddressableAssets.Sprites.Reset, null, BasisLocalization.Get("menu.servers.list.refreshAll"));
             _refreshAllButton.OnClicked += () => _ = RefreshSourcesAsync();
 
-            _autoConnectButton = PanelButton.CreateNew(PanelButton.ButtonStyles.Hotbar, headerActions);
-            _autoConnectButton.SetIcon(AddressableAssets.Sprites.Network);
-            _autoConnectButton.Descriptor.SetTitle(BasisLocalization.Get("menu.servers.autoConnect"));
-            _autoConnectButton.SetSize(new Vector2(150, 150));
-            _autoConnectButton.Layout.flexibleWidth = 0f;
-            _autoConnectButton.EnableIconHoverAnimation();
+            _sortButton = CreateTool(AddressableAssets.Sprites.List, string.Empty, null);
+            _sortButton.TooltipProvider = () => string.Format("{0}  •  {1}",
+                BasisLocalization.Get("menu.servers.sortMode"),
+                BasisLocalization.Get(SortModeLabelKey(_sortMode) + ".tooltip"));
+            _sortButton.OnClicked += CycleSortMode;
+            UpdateSortButtonVisual();
+
+            _searchButton = CreateTool(AddressableAssets.Sprites.Search, null, null);
+            _searchButton.TooltipProvider = () => string.Format("{0}  •  {1}", BasisLocalization.Get("menu.servers.search.byNameOrAddress"), _visibleCount < _totalCount
+                ? BasisLocalization.Get("menu.servers.header.filtered", _visibleCount, _totalCount)
+                : BasisLocalization.Get("menu.servers.header", _totalCount));
+            _searchButton.OnClicked += () => _ = ShowSearchDialogAsync();
+            UpdateSearchButtonVisual();
+
+            _autoConnectButton = CreateTool(AddressableAssets.Sprites.Network, BasisLocalization.Get("menu.servers.autoConnect"), null);
             _autoConnectButton.TooltipProvider = () => string.Format("{0}  •  {1}",
                 BasisLocalization.Get("menu.servers.autoConnect.description"),
                 BasisLocalization.Get(BasisSettingsDefaults.AutoConnect.RawValue ? "ui.option.on" : "ui.option.off"));
@@ -425,36 +448,248 @@ namespace Basis.BasisUI
             };
             UpdateAutoConnectVisual();
 
-            _sortButton = PanelButton.CreateNew(PanelButton.ButtonStyles.Hotbar, headerActions);
-            _sortButton.SetIcon(AddressableAssets.Sprites.List);
-            _sortButton.SetSize(new Vector2(150, 150));
-            _sortButton.Layout.flexibleWidth = 0f;
-            _sortButton.EnableIconHoverAnimation();
-            _sortButton.TooltipProvider = () => string.Format("{0}  •  {1}",
-                BasisLocalization.Get("menu.servers.sortMode"),
-                BasisLocalization.Get(SortModeLabelKey(_sortMode) + ".tooltip"));
-            _sortButton.OnClicked += CycleSortMode;
-            UpdateSortButtonVisual();
+            BuildAddonTiles(container);
+        }
 
-            _searchButton = PanelButton.CreateNew(PanelButton.ButtonStyles.Hotbar, headerActions);
-            _searchButton.SetIcon(AddressableAssets.Sprites.Search);
-            _searchButton.Descriptor.SetTitle(BasisLocalization.Get("ui.search.label"));
-            _searchButton.Descriptor.SetTooltip(BasisLocalization.Get("menu.servers.search.byNameOrAddress"));
-            _searchButton.SetSize(new Vector2(150, 150));
-            _searchButton.Layout.flexibleWidth = 0f;
-            _searchButton.EnableIconHoverAnimation();
-            _searchButton.OnClicked += () => _ = ShowSearchDialogAsync();
-            UpdateSearchButtonVisual();
-
+        /// <summary>Add-ons from before a source could have its own buttons put a tile here that opens their own menu.</summary>
+        private static void BuildAddonTiles(RectTransform container)
+        {
+            if (HeaderActionBuilders.Count == 0)
+            {
+                return;
+            }
+            RectTransform tiles = PanelElementDescriptor.BuildActionRow(container, "ServerRowActions");
+            if (tiles.TryGetComponent(out HorizontalLayoutGroup layout))
+            {
+                layout.childForceExpandWidth = false;
+                layout.childAlignment = TextAnchor.MiddleLeft;
+            }
             for (int index = 0; index < HeaderActionBuilders.Count; index++)
             {
-                try { HeaderActionBuilders[index]?.Invoke(headerActions); }
+                try { HeaderActionBuilders[index]?.Invoke(tiles); }
                 catch (Exception ex) { BasisDebug.LogError($"Servers header action builder threw: {ex}"); }
             }
         }
 
+        /// <summary>One button of the row; without a title it is only as wide as its icon.</summary>
+        private PanelButton CreateTool(string icon, string title, string tooltip)
+        {
+            PanelButton button = PanelButton.CreateNew(_toolRow);
+            button.SetIcon(icon);
+            button.Descriptor.SetTooltip(tooltip);
+            Image image = button.Descriptor.IconImage;
+            if (image != null)
+            {
+                image.raycastTarget = false;
+                RectTransform rect = image.rectTransform;
+                rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
+                rect.sizeDelta = new Vector2(ToolIconSize, ToolIconSize);
+                rect.anchoredPosition = new Vector2(ToolIconInset + ToolIconSize * 0.5f, 0f);
+            }
+            TextMeshProUGUI label = button.Descriptor.TitleLabel;
+            if (label != null)
+            {
+                label.margin = new Vector4(ToolIconInset + ToolIconSize + 6f, 0f, 8f, 0f);
+                label.textWrappingMode = TextWrappingModes.NoWrap;
+                label.overflowMode = TextOverflowModes.Ellipsis;
+                label.fontSizeMin = 15f;
+                label.fontSizeMax = 24f;
+                label.enableAutoSizing = true;
+            }
+            RetitleTool(button, title);
+            button.EnableIconHoverAnimation();
+            return button;
+        }
+
+        /// <summary>Each button gets as much of the row as its name needs, so long names still fit on the one line.</summary>
+        private static void RetitleTool(PanelButton button, string title)
+        {
+            button.Descriptor.SetTitle(title ?? string.Empty);
+            if (button.Layout == null) return;
+            bool iconOnly = string.IsNullOrEmpty(title);
+            TextMeshProUGUI label = button.Descriptor.TitleLabel;
+            float room = ToolIconInset * 2f + ToolIconSize;
+            button.Layout.minWidth = button.Layout.preferredWidth = room;
+            button.Layout.flexibleWidth = iconOnly || label == null ? 0f : label.GetPreferredValues(title, float.PositiveInfinity, float.PositiveInfinity).x + 14f;
+        }
+
+        // ── Sources ──────────────────────────────────────────────────────────
+
+        private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+        private bool IsShown(ServerDirectoryEntry entry) => _onlySource == null || Same(entry.SourceId, _onlySource);
+
+        private IServerDirectorySourceView OnlyView => _onlySource == null ? null : BasisServerDirectoryRegistry.Get(_onlySource) as IServerDirectorySourceView;
+
+        private int CountIn(string sourceId)
+        {
+            int count = 0;
+            foreach (KeyValuePair<string, ServerCard> kv in _cards)
+            {
+                if (Same(kv.Value.Entry.SourceId, sourceId)) count++;
+            }
+            return count;
+        }
+
+        /// <summary>A button for each source besides the saved servers; one without a view has it while it lists something.</summary>
+        private void UpdateSourceButtons()
+        {
+            if (_toolRow == null) return;
+
+            _buttonSources.Clear();
+            int plain = 0;
+            foreach (IServerDirectorySource source in BasisServerDirectoryRegistry.Sources)
+            {
+                if (Same(source.SourceId, SavedServersDirectorySource.Id)) continue;
+                if (source is IServerDirectorySourceView) _buttonSources.Add(source);
+                else if (CountIn(source.SourceId) > 0) _buttonSources.Insert(plain++, source);
+            }
+
+            bool same = _buttonSources.Count == _sourceButtons.Count;
+            for (int i = 0; same && i < _sourceButtons.Count; i++) same = _sourceButtons[i].Source == _buttonSources[i];
+            if (!same)
+            {
+                for (int i = 0; i < _sourceButtons.Count; i++) DestroyButton(_sourceButtons[i].Button);
+                _sourceButtons.Clear();
+                for (int i = 0; i < _buttonSources.Count; i++) _sourceButtons.Add(CreateSourceButton(_buttonSources[i]));
+            }
+
+            bool found = false;
+            for (int i = 0; i < _sourceButtons.Count; i++)
+            {
+                IServerDirectorySource source = _sourceButtons[i].Source;
+                found |= Same(source.SourceId, _onlySource);
+                int count = CountIn(source.SourceId);
+                RetitleTool(_sourceButtons[i].Button, count > 0 ? $"{source.DisplayName}  {count}" : source.DisplayName);
+            }
+            if (!found) _onlySource = null;
+            ShowChosenSource();
+        }
+
+        private SourceButton CreateSourceButton(IServerDirectorySource source)
+        {
+            string id = source.SourceId;
+            PanelButton button = CreateTool(IconOf(source), source.DisplayName, (source as IServerDirectorySourceView)?.Tooltip);
+            button.ButtonStyling.SetIndicatorStyle(Styling.UiStyleButton.SpawnedIndicatorStyle);
+            button.Descriptor.DisableRichText();
+            button.OnClicked += () => ToggleSource(id);
+            return new SourceButton { Source = source, Button = button };
+        }
+
+        private static string IconOf(IServerDirectorySource source)
+        {
+            if (source == null || Same(source.SourceId, SavedServersDirectorySource.Id)) return AddressableAssets.Sprites.Servers;
+            string icon = (source as IServerDirectorySourceView)?.IconAddress;
+            return string.IsNullOrEmpty(icon) ? AddressableAssets.Sprites.Network : icon;
+        }
+
+        private static void DestroyButton(PanelButton button)
+        {
+            if (button == null) return;
+            button.OnClicked = null;
+            button.gameObject.SetActive(false);
+            UnityEngine.Object.Destroy(button.gameObject);
+        }
+
+        /// <summary>Only that source's servers, and pressed again every server.</summary>
+        private void ToggleSource(string sourceId)
+        {
+            _onlySource = Same(_onlySource, sourceId) ? null : sourceId;
+            NotifyOpened();
+            ShowChosenSource();
+            ApplyFilter();
+            ApplyLayoutPass();
+            RebuildListLayout();
+        }
+
+        private void NotifyOpened()
+        {
+            IServerDirectorySourceView view = OnlyView;
+            if (view == null) return;
+            try { view.Opened(); }
+            catch (Exception ex) { BasisDebug.LogError($"Directory source '{view.SourceId}' Opened failed: {ex}"); }
+        }
+
+        private void ShowChosenSource()
+        {
+            for (int i = 0; i < _sourceButtons.Count; i++) _sourceButtons[i].Button.ButtonStyling.ShowIndicator(Same(_sourceButtons[i].Source.SourceId, _onlySource));
+            _addServerButton.Descriptor.SetActive(_onlySource == null);
+            _autoConnectButton.Descriptor.SetActive(_onlySource == null);
+            UpdateView();
+        }
+
+        private void OnViewChanged()
+        {
+            if (_panel == null) return;
+            UpdateView();
+            ApplyFilter();
+            RebuildListLayout();
+        }
+
+        /// <summary>The chosen source's own line and buttons, or with every server shown the buttons that are always there.</summary>
+        private void UpdateView()
+        {
+            if (_statusGroup == null) return;
+
+            IServerDirectorySourceView view = OnlyView;
+            string title = view?.StatusTitle, text = view?.StatusText;
+            _statusGroup.SetTitle(title ?? string.Empty);
+            _statusGroup.SetDescription(text ?? string.Empty);
+            _statusGroup.SetActive(!string.IsNullOrEmpty(title) || !string.IsNullOrEmpty(text));
+
+            _actions.Clear();
+            _actionIds.Clear();
+            for (int i = 0; i < _sourceButtons.Count; i++)
+            {
+                if (_sourceButtons[i].Source is IServerDirectorySourceView source && (view == null || source == view)) CollectActions(source, view == null);
+            }
+            string ids = _actionIds.ToString();
+            if (ids != _shownActions)
+            {
+                _shownActions = ids;
+                for (int i = 0; i < _actionButtons.Count; i++) DestroyButton(_actionButtons[i]);
+                _actionButtons.Clear();
+                for (int i = 0; i < _actions.Count; i++)
+                {
+                    int slot = i;
+                    PanelButton button = CreateTool(_actions[i].IconAddress, _actions[i].Title, _actions[i].Tooltip);
+                    button.Descriptor.DisableRichText();
+                    button.transform.SetSiblingIndex(i);
+                    if (_actions[i].ExactClick) Basis.Scripts.UI.BasisExactClick.Mark(button);
+                    button.OnClicked += () => RunAction(slot);
+                    _actionButtons.Add(button);
+                }
+            }
+            for (int i = 0; i < _actions.Count; i++)
+            {
+                RetitleTool(_actionButtons[i], _actions[i].Title);
+                _actionButtons[i].Descriptor.SetTooltip(_actions[i].Tooltip);
+                _actionButtons[i].SetInteractable(_actions[i].Enabled, _actions[i].DisabledReason);
+            }
+        }
+
+        private void CollectActions(IServerDirectorySourceView view, bool onlyAlways)
+        {
+            int first = _actions.Count;
+            try { view.GetActions(_actions); }
+            catch (Exception ex) { BasisDebug.LogError($"Directory source '{view.SourceId}' GetActions failed: {ex}"); }
+            for (int i = first; i < _actions.Count; i++)
+            {
+                if (onlyAlways && !_actions[i].Always) _actions.RemoveAt(i--);
+                else _actionIds.Append(view.SourceId).Append('/').Append(_actions[i].Id).Append('|');
+            }
+        }
+
+        private void RunAction(int slot)
+        {
+            if (_panel == null || slot >= _actions.Count || !_actions[slot].Enabled) return;
+            try { _actions[slot].Run?.Invoke(_panel); }
+            catch (Exception ex) { BasisDebug.LogError($"Servers source action '{_actions[slot].Id}' failed: {ex}"); }
+        }
+
         private async Task RefreshSourcesAsync()
         {
+            NotifyOpened();
             foreach (IServerDirectorySource source in BasisServerDirectoryRegistry.Sources)
             {
                 try { await source.RefreshAsync(default); }
@@ -996,6 +1231,7 @@ namespace Basis.BasisUI
 
         private const int CardsPerRow = 2;
         private const float ChipReservedWidth = 180f;
+        private const float ToolIconSize = 30f, ToolIconInset = 12f;
         private const int PingBarCount = 4;
 
         private static readonly Color OnlineTint = new Color(0.45f, 0.85f, 0.5f, 1f);
@@ -1063,9 +1299,11 @@ namespace Basis.BasisUI
 
         private void RebuildCards()
         {
+            // A list that arrives again keeps the cards it already has: making them all anew showed as a flash.
+            _cardsBefore.Clear();
             foreach (KeyValuePair<string, ServerCard> kv in _cards)
             {
-                DestroyCard(kv.Value);
+                _cardsBefore.Add(kv.Key, kv.Value);
             }
             _cards.Clear();
             _sourceOrder.Clear();
@@ -1074,19 +1312,38 @@ namespace Basis.BasisUI
             foreach (ServerDirectoryEntry entry in _entries)
             {
                 if (entry == null || string.IsNullOrEmpty(entry.Id)) continue;
-                if (!_sourceOrder.ContainsKey(entry.Id)) _sourceOrder[entry.Id] = order++;
+                if (!_sourceOrder.ContainsKey(entry.Id)) _sourceOrder[entry.Id] = FirstOrderOf(entry.SourceId) + order++;
                 BuildCard(entry);
             }
             if (_hostEntry != null)
             {
-                _sourceOrder[_hostEntry.Id] = int.MaxValue;
+                _sourceOrder[_hostEntry.Id] = OrdersPerGroup - 1;
                 BuildCard(_hostEntry);
             }
+            foreach (KeyValuePair<string, ServerCard> kv in _cardsBefore)
+            {
+                DestroyCard(kv.Value);
+            }
+            _cardsBefore.Clear();
 
+            UpdateSourceButtons();
             ApplyFilter();
             ApplyLayoutPass();
-            UpdateHeader();
             RebuildListLayout();
+        }
+
+        private bool KeepCard(ServerDirectoryEntry entry)
+        {
+            if (!_cardsBefore.TryGetValue(entry.Id, out ServerCard card) || card.Group == null
+                || !Same(card.Entry.SourceId, entry.SourceId) || card.Entry.CanEdit != entry.CanEdit)
+            {
+                return false;
+            }
+            _cardsBefore.Remove(entry.Id);
+            card.Entry = entry;
+            _cards[entry.Id] = card;
+            UpdateCardStatus(card);
+            return true;
         }
 
         private static void DestroyCard(ServerCard card)
@@ -1098,13 +1355,18 @@ namespace Basis.BasisUI
                 card.ConnectButton.TooltipProvider = null;
                 card.ConnectButton = null;
             }
-            if (card.Group.gameObject != null) UnityEngine.Object.Destroy(card.Group.gameObject);
+            if (card.Group.gameObject != null)
+            {
+                // It is still there until the end of the frame and would take room beside the others.
+                card.Group.gameObject.SetActive(false);
+                UnityEngine.Object.Destroy(card.Group.gameObject);
+            }
             card.Group = null;
         }
 
         private void BuildCard(ServerDirectoryEntry entry)
         {
-            if (_cardsContainer == null || _cards.ContainsKey(entry.Id)) return;
+            if (_cardsContainer == null || _cards.ContainsKey(entry.Id) || KeepCard(entry)) return;
 
             bool isHost = IsHostEntry(entry);
             PanelElementDescriptor group = PanelElementDescriptor.CreateNew(
@@ -1118,7 +1380,7 @@ namespace Basis.BasisUI
 
             group.SetIcon(AddressableAssets.GetSprite(isHost
                 ? AddressableAssets.Sprites.Computer
-                : AddressableAssets.Sprites.Servers));
+                : IconOf(BasisServerDirectoryRegistry.Get(entry.SourceId))));
             if (group.IconBackground != null && group.IconBackground.TryGetComponent(out Image iconBox) && iconBox != group.IconImage)
             {
                 iconBox.enabled = false;
@@ -1183,6 +1445,7 @@ namespace Basis.BasisUI
             rt.sizeDelta = new Vector2(100, 34);
 
             Image background = chipGo.AddComponent<Image>();
+            background.material = BasisWaveformGraphic.ResolveOverlayMaterial();
             background.color = new Color(0f, 0f, 0f, 0.6f);
             background.raycastTarget = false;
             Basis.BasisUI.Styling.UiShape.Round(background);
@@ -1243,6 +1506,7 @@ namespace Basis.BasisUI
                 barRt.anchoredPosition = new Vector2(i * 11f, 0f);
                 barRt.sizeDelta = new Vector2(8f, 9f + i * 7f);
                 bars[i] = barGo.AddComponent<Image>();
+                bars[i].material = BasisWaveformGraphic.ResolveOverlayMaterial();
                 bars[i].raycastTarget = false;
             }
             return root;
@@ -1296,13 +1560,15 @@ namespace Basis.BasisUI
             _probeResults.TryGetValue(entry.Id, out ServerProbeResult probe);
             bool online = probe != null && probe.Reachable;
 
+            bool listed = !online && entry.Listed;
+
             string name = online && !string.IsNullOrEmpty(probe.Name) ? probe.Name : entry.DisplayName;
             if (string.IsNullOrEmpty(name)) name = address;
             card.Group.SetTitle(FormatTitle(entry, name));
 
             if (card.Group.IconImage != null)
             {
-                card.Group.IconImage.color = isHost || online ? OnlineTint : card.Probed ? OfflineTint : UnknownTint;
+                card.Group.IconImage.color = isHost || online || (listed && string.IsNullOrEmpty(entry.BlockedReason)) ? OnlineTint : listed ? UnknownTint : card.Probed ? OfflineTint : UnknownTint;
             }
 
             string addressText = string.IsNullOrEmpty(entry.AddressLabel) ? DisplayAddress(address, port) : entry.AddressLabel;
@@ -1322,6 +1588,10 @@ namespace Basis.BasisUI
                 description = string.Format("{0}  •  {1}",
                     addressText,
                     BasisLocalization.Get("menu.servers.hostMode.description"));
+            }
+            else if (listed)
+            {
+                description = addressText;
             }
             else if (card.Querying)
             {
@@ -1348,6 +1618,7 @@ namespace Basis.BasisUI
                     isHost ? "menu.servers.host"
                     : IsCurrentServer(entry) ? "menu.servers.reconnect"
                     : "menu.servers.connect"));
+                card.ConnectButton.SetInteractable(string.IsNullOrEmpty(entry.BlockedReason), entry.BlockedReason);
             }
 
             bool showBars = online;
@@ -1363,14 +1634,15 @@ namespace Basis.BasisUI
                 }
             }
 
-            bool showChip = online || card.Querying;
+            bool counted = TryGetPlayers(entry, out int players, out int maxPlayers);
+            bool showChip = counted || (card.Querying && !listed);
             if (card.ChipRoot != null && card.ChipRoot.activeSelf != showChip) card.ChipRoot.SetActive(showChip);
             if (!showChip || card.ChipLabel == null) return;
 
             Color baseColor = card.Group.TitleLabel != null ? card.Group.TitleLabel.color : Color.white;
-            if (online)
+            if (counted)
             {
-                card.ChipLabel.SetText(string.Format(BasisLocalization.Get("menu.servers.list.players"), probe.Online, probe.Max));
+                card.ChipLabel.SetText(string.Format(BasisLocalization.Get("menu.servers.list.players"), players, maxPlayers));
                 card.ChipLabel.color = baseColor;
             }
             else
@@ -1378,6 +1650,19 @@ namespace Basis.BasisUI
                 card.ChipLabel.SetText("…");
                 card.ChipLabel.color = baseColor * new Color(1f, 1f, 1f, 0.55f);
             }
+        }
+
+        private bool TryGetPlayers(ServerDirectoryEntry entry, out int players, out int maxPlayers)
+        {
+            if (_probeResults.TryGetValue(entry.Id, out ServerProbeResult probe) && probe.Reachable)
+            {
+                players = probe.Online;
+                maxPlayers = probe.Max;
+                return true;
+            }
+            players = entry.Players;
+            maxPlayers = entry.MaxPlayers;
+            return players >= 0 && maxPlayers > 0;
         }
 
         private static readonly StringBuilder _tooltipBuilder = new StringBuilder(96);
@@ -1401,6 +1686,10 @@ namespace Basis.BasisUI
                 AppendPart(string.Format(BasisLocalization.Get("menu.servers.list.players"), probe.Online, probe.Max));
                 AppendPart(string.Format(BasisLocalization.Get("menu.servers.list.ping"), probe.RoundTripMs));
                 if (!string.IsNullOrEmpty(probe.Motd)) AppendPart(probe.Motd);
+            }
+            else if (entry.Listed)
+            {
+                if (TryGetPlayers(entry, out int players, out int maxPlayers)) AppendPart(string.Format(BasisLocalization.Get("menu.servers.list.players"), players, maxPlayers));
             }
             else if (card.Querying)
             {
@@ -1453,7 +1742,7 @@ namespace Basis.BasisUI
         private void UpdateSortButtonVisual()
         {
             if (_sortButton == null) return;
-            _sortButton.Descriptor.SetTitle(BasisLocalization.Get(SortModeLabelKey(_sortMode)));
+            RetitleTool(_sortButton, BasisLocalization.Get(SortModeLabelKey(_sortMode)));
         }
 
         private void UpdateAutoConnectVisual()
@@ -1508,8 +1797,16 @@ namespace Basis.BasisUI
                 ApplyLayoutPass();
                 RebuildListLayout();
             }
-            UpdateHeader();
             UpdateSearchButtonVisual();
+        }
+
+        private const int OrdersPerGroup = 1 << 20;
+
+        /// <summary>Saved servers, then what is nearby, then an add-on's.</summary>
+        private static int FirstOrderOf(string sourceId)
+        {
+            if (Same(sourceId, SavedServersDirectorySource.Id)) return 0;
+            return BasisServerDirectoryRegistry.Get(sourceId) is IServerDirectorySourceView ? OrdersPerGroup * 2 : OrdersPerGroup;
         }
 
         private int SourceOrderOf(ServerDirectoryEntry entry) =>
@@ -1549,10 +1846,12 @@ namespace Basis.BasisUI
                 }
                 case SortMode.Players:
                 {
-                    if (aOnline != bOnline) return aOnline ? -1 : 1;
-                    if (aOnline)
+                    bool aCounted = TryGetPlayers(a.Entry, out int aPlayers, out _);
+                    bool bCounted = TryGetPlayers(b.Entry, out int bPlayers, out _);
+                    if (aCounted != bCounted) return aCounted ? -1 : 1;
+                    if (aCounted)
                     {
-                        int cmp = pb.Online.CompareTo(pa.Online);
+                        int cmp = bPlayers.CompareTo(aPlayers);
                         if (cmp != 0) return cmp;
                     }
                     break;
@@ -1598,13 +1897,15 @@ namespace Basis.BasisUI
             bool hasQuery = query.Length > 0;
 
             bool changed = false;
-            int visible = 0;
+            int visible = 0, total = 0;
             foreach (KeyValuePair<string, ServerCard> kv in _cards)
             {
                 ServerCard card = kv.Value;
                 if (card.Group == null) continue;
 
-                bool show = !hasQuery || CardMatches(card, query);
+                bool listed = hasQuery || IsShown(card.Entry);
+                if (listed) total++;
+                bool show = listed && (!hasQuery || CardMatches(card, query));
                 if (card.Visible != show)
                 {
                     card.Visible = show;
@@ -1614,13 +1915,15 @@ namespace Basis.BasisUI
                 if (show) visible++;
             }
             _visibleCount = visible;
+            _totalCount = total;
 
             if (_emptyState != null)
             {
                 bool showEmpty = visible == 0;
                 if (showEmpty)
                 {
-                    _emptyState.SetTitle(BasisLocalization.Get(hasQuery
+                    string emptyText = hasQuery ? null : OnlyView?.EmptyText;
+                    _emptyState.SetTitle(!string.IsNullOrEmpty(emptyText) ? emptyText : BasisLocalization.Get(hasQuery
                         ? "menu.servers.list.noMatches"
                         : "menu.servers.list.empty"));
                 }
@@ -1645,17 +1948,6 @@ namespace Basis.BasisUI
         private static bool ContainsIgnoreCase(string haystack, string needle) =>
             !string.IsNullOrEmpty(haystack) &&
             haystack.IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0;
-
-        private void UpdateHeader()
-        {
-            if (_headerGroup == null) return;
-            int total = _cards.Count;
-            bool hasFilter = !string.IsNullOrEmpty(_lastQuery);
-            _headerGroup.SetTitle(hasFilter && _visibleCount < total
-                ? BasisLocalization.Get("menu.servers.header.filtered", _visibleCount, total)
-                : BasisLocalization.Get("menu.servers.header", total));
-            _headerGroup.SetDescription(BasisLocalization.Get("menu.servers.header.description"));
-        }
 
         private void RebuildListLayout()
         {
@@ -1792,7 +2084,7 @@ namespace Basis.BasisUI
 
         private async Task QueryAndUpdateAsync(ServerDirectoryEntry entry, CancellationToken ct)
         {
-            if (entry == null || entry.Target == null) return;
+            if (entry == null || entry.Target == null || !string.IsNullOrEmpty(entry.BlockedReason)) return;
 
             if (_cards.TryGetValue(entry.Id, out ServerCard marking) && marking.Group != null)
             {
@@ -1820,7 +2112,6 @@ namespace Basis.BasisUI
             if (!string.IsNullOrEmpty(_lastQuery))
             {
                 ApplyFilter();
-                UpdateHeader();
             }
             ApplyLayoutPass();
             RebuildListLayout();
@@ -1888,9 +2179,9 @@ namespace Basis.BasisUI
             // preset before committing to the connection. Each prompt choice re-enters this
             // method; the tier is then marked asked, so the second pass falls through.
             if (!isHostMode
-                && _probeResults.TryGetValue(entry.Id, out ServerProbeResult probe)
+                && TryGetPlayers(entry, out int players, out _)
                 && BasisHighPlayerCapPerformanceMode.TryOfferBeforeConnect(
-                    probe.Online + 1, () => _ = ConnectToAsync(entry, isHostMode)))
+                    players + 1, () => _ = ConnectToAsync(entry, isHostMode)))
             {
                 return;
             }

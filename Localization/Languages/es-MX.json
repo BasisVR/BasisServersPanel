@@ -84,10 +84,6 @@
       "value": "Editar"
     },
     {
-      "key": "menu.servers.list.refresh",
-      "value": "Actualizar"
-    },
-    {
       "key": "menu.servers.list.players",
       "value": "{0} / {1}"
     },
@@ -212,10 +208,6 @@
       "value": "Servidores ({0}/{1})"
     },
     {
-      "key": "menu.servers.header.description",
-      "value": "Conéctate a un servidor abajo, o añade el tuyo propio."
-    },
-    {
       "key": "menu.servers.list.noMatches",
       "value": "Ningún servidor coincide con tu búsqueda."
     },
@@ -234,10 +226,6 @@
     {
       "key": "menu.servers.current.address.host",
       "value": "Dirección: {0} (alojado por ti)"
-    },
-    {
-      "key": "menu.servers.list.server",
-      "value": "Servidor"
     },
     {
       "key": "menu.servers.list.share.needsConnection",

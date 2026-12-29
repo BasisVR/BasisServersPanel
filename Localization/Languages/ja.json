@@ -84,10 +84,6 @@
       "value": "編集"
     },
     {
-      "key": "menu.servers.list.refresh",
-      "value": "更新"
-    },
-    {
       "key": "menu.servers.list.players",
       "value": "{0} / {1}"
     },
@@ -212,10 +208,6 @@
       "value": "サーバー（{0}/{1}）"
     },
     {
-      "key": "menu.servers.header.description",
-      "value": "以下からサーバーに接続するか、独自のサーバーを追加してください。"
-    },
-    {
       "key": "menu.servers.list.noMatches",
       "value": "検索に一致するサーバーがありません。"
     },
@@ -234,10 +226,6 @@
     {
       "key": "menu.servers.current.address.host",
       "value": "アドレス: {0}（あなたがホスト中）"
-    },
-    {
-      "key": "menu.servers.list.server",
-      "value": "サーバー"
     },
     {
       "key": "menu.servers.list.share.needsConnection",

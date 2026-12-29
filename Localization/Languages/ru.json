@@ -84,10 +84,6 @@
       "value": "Изменить"
     },
     {
-      "key": "menu.servers.list.refresh",
-      "value": "Обновить"
-    },
-    {
       "key": "menu.servers.list.players",
       "value": "{0} / {1}"
     },
@@ -212,10 +208,6 @@
       "value": "Серверы ({0}/{1})"
     },
     {
-      "key": "menu.servers.header.description",
-      "value": "Подключитесь к серверу ниже или добавьте свой."
-    },
-    {
       "key": "menu.servers.list.noMatches",
       "value": "Ни один сервер не соответствует вашему запросу."
     },
@@ -234,10 +226,6 @@
     {
       "key": "menu.servers.current.address.host",
       "value": "Адрес: {0} (размещён вами)"
-    },
-    {
-      "key": "menu.servers.list.server",
-      "value": "Сервер"
     },
     {
       "key": "menu.servers.list.share.needsConnection",

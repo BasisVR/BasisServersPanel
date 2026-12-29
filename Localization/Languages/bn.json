@@ -84,10 +84,6 @@
       "value": "সম্পাদনা"
     },
     {
-      "key": "menu.servers.list.refresh",
-      "value": "রিফ্রেশ"
-    },
-    {
       "key": "menu.servers.list.players",
       "value": "{0} / {1}"
     },
@@ -212,10 +208,6 @@
       "value": "সার্ভার ({0}/{1})"
     },
     {
-      "key": "menu.servers.header.description",
-      "value": "নিচে একটা সার্ভারে সংযোগ করুন, অথবা নিজেরটা যোগ করুন।"
-    },
-    {
       "key": "menu.servers.list.noMatches",
       "value": "আপনার খোঁজের সাথে কোনো সার্ভার মেলে না।"
     },
@@ -234,10 +226,6 @@
     {
       "key": "menu.servers.current.address.host",
       "value": "ঠিকানা: {0} (আপনি হোস্ট করছেন)"
-    },
-    {
-      "key": "menu.servers.list.server",
-      "value": "সার্ভার"
     },
     {
       "key": "menu.servers.list.share.needsConnection",

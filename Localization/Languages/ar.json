@@ -84,10 +84,6 @@
       "value": "تحرير"
     },
     {
-      "key": "menu.servers.list.refresh",
-      "value": "تحديث"
-    },
-    {
       "key": "menu.servers.list.players",
       "value": "{0} / {1}"
     },
@@ -212,10 +208,6 @@
       "value": "الخوادم ({0}/{1})"
     },
     {
-      "key": "menu.servers.header.description",
-      "value": "اتصل بخادم أدناه، أو أضف خادمك الخاص."
-    },
-    {
       "key": "menu.servers.list.noMatches",
       "value": "لا يوجد خادم يطابق بحثك."
     },
@@ -234,10 +226,6 @@
     {
       "key": "menu.servers.current.address.host",
       "value": "العنوان: {0} (أنت المستضيف)"
-    },
-    {
-      "key": "menu.servers.list.server",
-      "value": "الخادم"
     },
     {
       "key": "menu.servers.list.share.needsConnection",

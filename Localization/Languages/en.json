@@ -139,10 +139,6 @@
       "value": "Edit"
     },
     {
-      "key": "menu.servers.list.refresh",
-      "value": "Refresh"
-    },
-    {
       "key": "menu.servers.list.players",
       "value": "{0} / {1}"
     },
@@ -267,10 +263,6 @@
       "value": "Servers ({0}/{1})"
     },
     {
-      "key": "menu.servers.header.description",
-      "value": "Connect to a server below, or add your own."
-    },
-    {
       "key": "menu.servers.list.noMatches",
       "value": "No servers match your search."
     },
@@ -289,10 +281,6 @@
     {
       "key": "menu.servers.current.address.host",
       "value": "Address: {0} (hosted by you)"
-    },
-    {
-      "key": "menu.servers.list.server",
-      "value": "Server"
     },
     {
       "key": "menu.servers.list.share.needsConnection",

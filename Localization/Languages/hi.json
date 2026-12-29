@@ -84,10 +84,6 @@
       "value": "संपादित करें"
     },
     {
-      "key": "menu.servers.list.refresh",
-      "value": "रिफ़्रेश करें"
-    },
-    {
       "key": "menu.servers.list.players",
       "value": "{0} / {1}"
     },
@@ -212,10 +208,6 @@
       "value": "सर्वर ({0}/{1})"
     },
     {
-      "key": "menu.servers.header.description",
-      "value": "नीचे किसी सर्वर से जुड़ें, या अपना खुद का जोड़ें।"
-    },
-    {
       "key": "menu.servers.list.noMatches",
       "value": "आपकी खोज से कोई सर्वर मेल नहीं खाता।"
     },
@@ -234,10 +226,6 @@
     {
       "key": "menu.servers.current.address.host",
       "value": "पता: {0} (आपके द्वारा होस्ट किया गया)"
-    },
-    {
-      "key": "menu.servers.list.server",
-      "value": "सर्वर"
     },
     {
       "key": "menu.servers.list.share.needsConnection",

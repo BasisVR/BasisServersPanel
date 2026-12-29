@@ -84,10 +84,6 @@
       "value": "編輯"
     },
     {
-      "key": "menu.servers.list.refresh",
-      "value": "重新整理"
-    },
-    {
       "key": "menu.servers.list.players",
       "value": "{0} / {1}"
     },
@@ -212,10 +208,6 @@
       "value": "伺服器（{0}/{1}）"
     },
     {
-      "key": "menu.servers.header.description",
-      "value": "在下方連線至伺服器，或新增你自己的伺服器。"
-    },
-    {
       "key": "menu.servers.list.noMatches",
       "value": "沒有伺服器符合你的搜尋。"
     },
@@ -234,10 +226,6 @@
     {
       "key": "menu.servers.current.address.host",
       "value": "位址：{0}（由你主持）"
-    },
-    {
-      "key": "menu.servers.list.server",
-      "value": "伺服器"
     },
     {
       "key": "menu.servers.list.share.needsConnection",
