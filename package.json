@@ -1,7 +1,7 @@
 {
   "name": "com.basis.provider.servers",
   "displayName": "Basis Servers Panel",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Optional Servers menu panel for Basis: the server directory, connect, and host UI built on top of the framework's BasisConnectionService. Remove this package to ship a Basis application with no Servers panel; headless --connection= launching keeps working without it.",
   "author": {
     "name": "BasisVR",

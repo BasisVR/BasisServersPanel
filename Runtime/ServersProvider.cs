@@ -51,6 +51,7 @@ namespace Basis.BasisUI
         public override string Title => TitleStatic;
         public override string IconAddress => AddressableAssets.Sprites.Servers;
         public override int Order => 30;
+        public override BasisMenuGroup MenuGroup => BasisMenuGroup.Core;
         public override bool Hidden => false;
 
         public static string HostStackIdFile = "HostStackId.BAS";
@@ -1184,6 +1185,7 @@ namespace Basis.BasisUI
             Image background = chipGo.AddComponent<Image>();
             background.color = new Color(0f, 0f, 0f, 0.6f);
             background.raycastTarget = false;
+            Basis.BasisUI.Styling.UiShape.Round(background);
 
             LayoutElement layoutElement = chipGo.AddComponent<LayoutElement>();
             layoutElement.ignoreLayout = true;
