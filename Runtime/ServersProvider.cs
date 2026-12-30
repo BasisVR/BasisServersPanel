@@ -6,6 +6,7 @@ using Basis.Scripts.Common;
 using Basis.Scripts.Device_Management.Devices.Desktop;
 using Basis.Scripts.Drivers;
 using Basis.Scripts.Networking;
+using Basis.Scripts.Networking.NetworkedAvatar;
 using System;
 using System.Collections.Generic;
 using System.Net;
@@ -218,6 +219,8 @@ namespace Basis.BasisUI
             _currentServerGroup.DisableRichText();
             BasisCurrentServer.Changed += UpdateCurrentServerCard;
             BasisNetworkConnectionWatchdog.OnHealthChanged += OnConnectionHealthChanged;
+            BasisNetworkPlayer.OnPlayerJoined += OnPlayersChanged;
+            BasisNetworkPlayer.OnPlayerLeft += OnPlayersChanged;
             UpdateCurrentServerCard();
             BasisCurrentServer.RequestRefresh();
 
@@ -267,6 +270,8 @@ namespace Basis.BasisUI
             _editingId = null;
             BasisCurrentServer.Changed -= UpdateCurrentServerCard;
             BasisNetworkConnectionWatchdog.OnHealthChanged -= OnConnectionHealthChanged;
+            BasisNetworkPlayer.OnPlayerJoined -= OnPlayersChanged;
+            BasisNetworkPlayer.OnPlayerLeft -= OnPlayersChanged;
             _currentServerGroup = null;
             _pageRoot = null;
             _statusGroup = null;
@@ -290,7 +295,39 @@ namespace Basis.BasisUI
             if (health == BasisConnectionHealth.Connected)
             {
                 BasisCurrentServer.RequestRefresh();
+                OnPlayersChanged(null);
             }
+        }
+
+        private void OnPlayersChanged(BasisNetworkPlayer player)
+        {
+            foreach (KeyValuePair<string, ServerCard> kv in _cards)
+            {
+                if (IsCurrentServer(kv.Value.Entry))
+                {
+                    ShowLiveServer(kv.Value);
+                }
+            }
+        }
+
+        /// <summary>The server we are in needs no query: the connection itself knows all a query would tell.</summary>
+        private void ShowLiveServer(ServerCard card)
+        {
+            string id = card.Entry.Id;
+            int limit = BasisNetworkManagement.ServerMetaDataMessage.PeerLimit;
+            _probeResults[id] = new ServerProbeResult
+            {
+                Reachable = true,
+                Online = (ushort)Mathf.Clamp(BasisNetworkPlayer.GetPlayerCount(), 1, ushort.MaxValue),
+                Max = (ushort)Mathf.Clamp(limit > 0 ? limit : BasisCurrentServer.Info?.Max ?? 0, 0, ushort.MaxValue),
+                Name = BasisCurrentServer.Name,
+                Motd = BasisCurrentServer.Motd,
+                RoundTripMs = BasisNetworkConnection.LocalPlayerPeer?.RoundTripTime ?? 0,
+            };
+            _probedIds.Add(id);
+            card.Querying = false;
+            card.Probed = true;
+            UpdateCardStatus(card);
         }
 
         private void UpdateCurrentServerCard()
@@ -1711,8 +1748,10 @@ namespace Basis.BasisUI
             if (!BasisNetworkConnection.LocalPlayerIsConnected || !BasisNetworkManagement.IsInitialized) return false;
             string address = entry?.Target?.Get(ConnectionTarget.Keys.Address) ?? string.Empty;
             ushort.TryParse(entry?.Target?.Get(ConnectionTarget.Keys.Port) ?? string.Empty, out ushort port);
-            return string.Equals(BasisNetworkManagement.Ip, address, StringComparison.OrdinalIgnoreCase)
-                && BasisNetworkManagement.Port == port;
+            if (string.Equals(BasisNetworkManagement.Ip, address, StringComparison.OrdinalIgnoreCase) && BasisNetworkManagement.Port == port) return true;
+            // Joining by name leaves the address it resolved to behind. The name itself is kept with the server.
+            string written = address.IndexOf(':') >= 0 && !address.StartsWith("[", StringComparison.Ordinal) ? $"[{address}]:{port}" : $"{address}:{port}";
+            return address.Length > 0 && string.Equals(BasisCurrentServer.Address, written, StringComparison.OrdinalIgnoreCase);
         }
 
         // ── Sort / filter / header ───────────────────────────────────────────
@@ -2088,6 +2127,13 @@ namespace Basis.BasisUI
 
             if (_cards.TryGetValue(entry.Id, out ServerCard marking) && marking.Group != null)
             {
+                if (IsCurrentServer(entry))
+                {
+                    ShowLiveServer(marking);
+                    ApplyLayoutPass();
+                    RebuildListLayout();
+                    return;
+                }
                 marking.Querying = true;
                 UpdateCardStatus(marking);
             }
